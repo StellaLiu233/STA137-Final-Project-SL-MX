@@ -8,13 +8,6 @@ output: pdf_document
 fontsize: 10pt
 geometry: margin=0.76in
 header-includes:
-  - \usepackage{float}
-  - \setlength{\tabcolsep}{4pt}
-  - \renewcommand{\arraystretch}{0.95}
-  - \setlength{\parskip}{3pt}
-  - \setlength{\abovedisplayskip}{4pt}
-  - \setlength{\belowdisplayskip}{4pt}
-  
   - \usepackage{booktabs}
   - \usepackage{xcolor}
   - \definecolor{ink}{HTML}{175864}
@@ -37,17 +30,8 @@ header-includes:
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo=FALSE, message=FALSE, fig.width=6.4, fig.height=1.9,
-                      fig.align="center", out.width="92%", dev="pdf", fig.pos="H")
-
-style <- function() par(mfrow=c(1,1), mar=c(3,4.3,1.8,.5), mgp=c(1.9,.55,0), tcl=-.3,
-                        cex.main=.85, cex.lab=.85, cex.axis=.78, las=1, bty="l",
-                        col.axis=dark)
-
-tableout <- function(x, ...) invisible(cat("\\begin{center}\n",
-  paste(knitr::kable(x, format="latex", booktabs=TRUE, row.names=FALSE, ...), collapse="\n"),
-  "\n\\end{center}\n"))
-
+knitr::opts_chunk$set(echo=FALSE, message=FALSE, fig.width=7.0, fig.height=2.2,
+                      fig.align="center", out.width="100%", dev="pdf")
 csv <- "STAT137_Gun_Sales_2000_2015.csv"
 if (!file.exists(csv)) csv <- file.path("upload", csv)
 raw <- read.csv(csv)
@@ -73,7 +57,7 @@ dark <- "#27333C"
 style <- function() par(mfrow=c(1,1), mar=c(3.5,5.1,2.5,.9), cex.main=.92, mgp=c(2.1,.65,0),
                         las=1, bty="l", cex.axis=.86, col.axis=dark)
 fmt <- function(x, digits=0) formatC(x, format="f", digits=digits, big.mark=",")
-tableout <- function(x) knitr::kable(x, format="latex", booktabs=TRUE, row.names=FALSE)
+tableout <- function(x, ...) knitr::kable(x, format="latex", booktabs=TRUE, row.names=FALSE, ...)
 ```
 
 ## 1. Data and measurement
@@ -84,7 +68,7 @@ Sales, fitted values, residuals, innovations, and forecast errors all use estima
 
 **Meaning of Totals.** The `Totals` row is the U.S. total for that month. It already includes Missouri, Maryland, New Jersey, and the rest of the country, so adding the three state rows would count those states twice. Questions 2–8 use the 192 national rows.
 
-**Why $Y_t$ is an estimate.** The response is $Y_t=1.1(H_t+L_t)+2M_t^*$, where $H_t$ and $L_t$ count handgun and long-gun checks, and $M_t^*$ counts corrected multiple-firearm checks. Two things make it an estimate. First, the weights assume a number of firearms per check, and the data do not record how many firearms were actually bought. Second, some private sales never produce a check. The calculation also leaves out permit checks and the inconsistent California multiple-check data from the national multiple-firearm category (Aisch and Keller, 2016).
+**Why $Y_t$ is an estimate.** The response is $Y_t=1.1(H_t+L_t)+2M_t^*$, where $H_t$ and $L_t$ count handgun and long-gun checks, and $M_t^*$ counts corrected multiple-firearm checks. Two things make it an estimate. First, the weights assume a number of firearms per check, but the data do not record how many firearms were actually bought. Second, some private sales never produce a check. The calculation also leaves out permit checks and the inconsistent California multiple-check data from the national multiple-firearm category (Aisch and Keller, 2016).
 
 For January 2000, the national row gives $1.1(185{,}677+322{,}777)+2(7{,}826)=574{,}951.4$ estimated firearms. The decimal comes from the conversion weights. After sorting the national rows by date, we use January 2000–December 2014 for fitting and model selection (180 months) and January–December 2015 for forecast evaluation (12 months).
 
@@ -100,7 +84,11 @@ abline(v=as.Date("2015-01-01"), lty=3, col=dark)
 
 Mean monthly sales rose unevenly from `r fmt(mean(d$y[d$year==2000]))` in 2000 to `r fmt(mean(train$y[train$year==2014]))` in 2014. They were about 588,000 in 2003, peaked at 1.28 million in 2013, and then dipped slightly. Sales also jump late in the year, with spikes in December 2012 (2.39 million), January 2013 (1.90 million), and December 2015 (2.35 million). The dotted line marks the start of the 2015 holdout.
 
-Because a stationary ARMA model requires a constant mean, constant variance, and lag-dependent autocovariances, it cannot be applied directly to this raw series. The overall level drifts upward through 2013 rather than reverting to a fixed mean, which would cause an ARMA forecast to pull unrealistically back toward the historical average. The series also displays strong calendar seasonality—peaking every December and dropping in the summer—creating annual correlations that a standard ARMA model isn't built to handle, alongside expanding variance where recent spikes dwarf earlier fluctuations. Fitting ARMA to the raw data would mostly capture this long-term trend and seasonal cycle rather than short-term dependence, so we estimate and remove the trend and month effects first (Question 4) before modeling the remaining residuals.
+A stationary ARMA model requires a constant mean, a constant variance, and autocovariances that depend only on the lag, so it cannot be applied directly to this raw series. The overall level drifts upward through 2013 rather than reverting to a fixed mean, which would cause an ARMA forecast to pull unrealistically back toward the historical average.
+
+The series also shows strong calendar seasonality, peaking every December and dropping in the summer. This creates annual correlations that a standard ARMA model is not built to handle. The variance also expands over time, as recent spikes dwarf earlier fluctuations.
+
+Fitting ARMA to the raw data would mostly capture this long-term trend and seasonal cycle rather than short-term dependence. We therefore estimate and remove the trend and month effects first (Question 4) before modeling the remaining residuals.
 
 ## 3. The annual sales pattern
 
@@ -113,7 +101,7 @@ names(tab) <- month.abb
 tableout(tab)
 ```
 
-```{r seasonal-spread, fig.height=2.4}
+```{r seasonal-spread, fig.height=3.0}
 style()
 boxplot(I(y/1e6) ~ month, data=train, names=month.abb,
         xlab="Calendar month", ylab="Sales (million firearms/month)",
@@ -125,7 +113,9 @@ points(12, train$y[train$date==as.Date("2012-12-01")]/1e6,
 
 The bolded line in each box is the median of that month's 15 training observations, and the box spans the middle half of the values. The red ring marks December 2012. Comparing medians checks whether the seasonal gap persists when an extreme observation has little influence. The December median is `r fmt(median(train$y[train$month.num==12]))` firearms, compared to `r fmt(median(train$y[train$month.num==6]))` in June. These summaries mix early and late years, so we estimate the calendar effect while also accounting for the time trend in Question 4.
 
-December had the highest average and was the annual maximum in `r sum(tapply(train$y,train$year,which.max)==12)` of 15 years. November was next, and June and July were nearly tied for lowest. A seasonal effect repeats at the same time every year, which is what we see here. December 2012 was `r fmt((d$y[d$date=="2012-12-01"]-means[12])/1e6,2)` million above the typical training December, so an unusual month can land on a seasonal peak. Without it, the other 14 training Decembers still averaged `r fmt(mean(train$y[train$month.num==12 & train$year!=2012]))` firearms per month. So both statements hold: December is usually high, and December 2012 was high even for a December. Means are above medians in most months because the spikes pull the means up. This is also why the boxplot shows high outliers.
+December had the highest average and was the annual maximum in `r sum(tapply(train$y,train$year,which.max)==12)` of 15 years. November was next, and June and July were nearly tied for lowest. A seasonal effect repeats at the same time every year, which is what we see here. Means are above medians in most months because the spikes pull the means up, which is also why the boxplot shows high outliers.
+
+December 2012 was `r fmt((d$y[d$date=="2012-12-01"]-means[12])/1e6,2)` million above the typical training December, so an unusual month can land on a seasonal peak. Without it, the other 14 training Decembers still averaged `r fmt(mean(train$y[train$month.num==12 & train$year!=2012]))` firearms per month. So both statements hold: December is usually high, and December 2012 was high even for a December.
 
 ## 4. Removing trend and seasonality
 
@@ -156,7 +146,7 @@ $$\widehat Y_t=461{,}145+3{,}668.15t+\widehat\gamma_{m(t)},\quad \widehat\gamma_
 
 where $t=1$ in January 2000. With the month effect held fixed, the fitted baseline grows by 3,668 estimated firearms per month, or about 44,018 per year. After controlling for time, December is +436,980 firearms above January. December is also 11 months after January in the same year, so the within-year gap is $436{,}980+11(3{,}668.15)\approx477{,}330$ estimated firearms.
 
-```{r residual-comparison, fig.height=2.4}
+```{r residual-comparison, fig.height=3.25}
 style()
 plot(train$date, r/1000, type="l", lwd=1.2, col=teal,
      main="U.S. sales residuals after linear trend and month adjustment",
@@ -164,7 +154,7 @@ plot(train$date, r/1000, type="l", lwd=1.2, col=teal,
 abline(h=0, col="gray55", lty=2)
 ```
 
-A residual is observed sales minus the fitted value for that month. One isolated spike is acceptable. Several years of errors in the same direction mean the trend shape needs attention. The mean residual was positive in each of 2000–2002 and negative in every year from 2003 through 2011, so the constant slope leaves runs of overprediction and underprediction. The training root mean squared residual is `r fmt(sqrt(mean(r^2)))` estimated firearms per month. We carry these deviations into Questions 5–8.
+A residual is observed sales minus the fitted value for that month. One isolated spike is acceptable, but several years of errors in the same direction mean the trend shape needs attention. The mean residual was positive in each of 2000–2002 and negative in every year from 2003 through 2011, so the constant slope leaves runs of overprediction and underprediction. The training root mean squared residual is `r fmt(sqrt(mean(r^2)))` estimated firearms per month. We carry these deviations into Questions 5–8.
 
 Following Lecture 9 (Assessing the Residuals), we use three checks on the 180 training residuals at $\alpha=0.05$. The rank test looks for drift over time. The sample ACF tests look for correlation at specific lags. The Box–Pierce test looks for leftover correlation across many lags. The rank and ACF tests are two-sided because both positive and negative departures matter. Box–Pierce adds up squared correlations, so only a large positive value rejects.
 
@@ -178,7 +168,9 @@ tableout(data.frame(Fit=names(checks), Pairs=sapply(checks, "[[", "pairs"),
 
 There are 7,336 increasing pairs, so $Z=-1.779$ and $p=0.0752$. We fail to reject $H_0$ at 0.05, so no statistically significant monotone trend is left. The count is a little below the expected 8,055, which means the linear trend and month effects removed most of the drift.
 
-However, a borderline p-value alongside a curved residual pattern—positive from 2000–2002 and negative from 2003–2011—shows that slow curvature remains, as an initial drop followed by a rise cancels out in the rank test's pairwise counts. Although the residuals are stationary enough to move forward with ARMA modeling in Question 5, this leftover curvature inflates the lag-1 ACF (0.846) and slows its decay, forcing the ARMA component to absorb part of the trend. Furthermore, because ARMA forecasts revert to zero after a few months, longer-horizon predictions depend entirely on the linear baseline and inherit its bias—a limitation seen in Question 8 when the straight line overshoots early 2015.
+However, the p-value is borderline, and the residuals still show a curved pattern: positive in 2000–2002 and negative in 2003–2011. This means slow curvature remains, because a drop followed by a rise can cancel out in the rank test's pairwise counts. The residuals are close enough to stationary to use as a working approximation in Question 5.
+
+The leftover curvature has two costs. It inflates the lag-1 ACF (0.846) and slows its decay, so the ARMA component has to absorb part of the trend. It also hurts longer forecasts. ARMA forecasts revert to zero after a few months, so longer-horizon predictions rely entirely on the linear baseline and inherit its bias. Question 8 shows this when the straight line overshoots early 2015.
 
 **2. Remaining annual dependence: fixed-lag ACF tests.** We chose lags 12 and 24 because they compare the same calendar month one and two years apart. Lag 1 is a short-run comparison. For each lag $j$, $H_0:\rho(j)=0$ versus $H_1:\rho(j)\ne0$. The sample ACF $\hat\rho(j)$ is the lag-$j$ sample autocovariance divided by the lag-zero autocovariance. Under the lecture's iid finite-variance reference, $Z_j=\sqrt{180}\,\hat\rho(j)$ is approximately standard normal and $p_j=2\Phi(-|Z_j|)$. The matching pointwise 5% cutoff is $|\hat\rho(j)|>0.146$.
 
@@ -202,9 +194,9 @@ The joint test strongly rejects independence at the 5% level ($Q=402.91$, 24 df)
 
 ## 5. Stationarity and remaining correlation
 
-A weakly stationary process has finite second moments, a constant mean, a covariance $\operatorname{Cov}(R_t,R_{t+h})=\gamma(h)$ depending only on lag $h$, and a constant variance $\gamma(0)$ (course notes, Chapters 1–2). The linear residual series in Question 4 varies around zero without the original upward drift. However, multi-year runs of errors with the same sign and larger late fluctuations raise slight doubts about a constant mean and variance, indicating that while a good portion of trend and seasonality has been eliminated reasonably well, it has not completed been removed. A correlation at lag 12 is compatible with weak stationarity if it recurs with the same strength over time.
+A weakly stationary process has finite second moments, a constant mean, a constant variance $\gamma(0)$, and a covariance $\operatorname{Cov}(R_t,R_{t+h})=\gamma(h)$ that depends only on the lag $h$ (course notes, Chapters 1–2). The linear residual series in Question 4 varies around zero without the original upward drift. However, multi-year runs of errors with the same sign and larger late fluctuations raise some doubt about a constant mean and variance. So the trend and seasonality are mostly, but not completely, removed. A correlation at lag 12 is compatible with weak stationarity if it recurs with the same strength over time.
 
-```{r correlations, fig.height=2.4}
+```{r correlations, fig.height=2.55}
 corplot <- function(x, partial=FALSE, title="", L=24) {
   values <- if (partial) as.numeric(pacf(x,lag.max=L,plot=FALSE)$acf) else
     as.numeric(acf(x,lag.max=L,plot=FALSE)$acf)[-1]
@@ -215,16 +207,22 @@ corplot <- function(x, partial=FALSE, title="", L=24) {
   abline(h=c(-1,1)*1.96/sqrt(length(x)),col=rust,lty=2)
 }
 style()
-par(mfrow=c(1,2), mar=c(3,3.6,1.4,.5), mgp=c(1.9,.55,0))
+par(mfrow=c(1,2), mar=c(3.3,3.8,1.5,.8))
 corplot(r,title="Training residual ACF",L=36)
 corplot(r,TRUE,"Training residual PACF",36)
 ```
 
-The sample ACF at lags 1–3 is 0.846, 0.653, and 0.509. At lags 12 and 24 it is 0.288 and 0.052. Only the first annual lag exceeds the nominal white-noise guides ($\pm0.146$). The PACF is 0.846 at lag 1 and $-0.220$ at lag 2. At lags 12 and 24 the PACF is $-0.017$ and $-0.069$. Once intervening lags are accounted for, little direct partial correlation remains at either annual lag. The residuals are centered near zero with no strong visible trend or seasonal cycle, so an approximately stationary model is plausible. Some correlation remains at lag 12 (0.288, about twice the $\pm0.146$ guide), so a little seasonality is left over. By lag 24 it is gone. The late-2012 to early-2013 spike and the growing spread, however, could break constant variance. Each plotted ACF pools observations from the entire training period. A single pooled value can hide a correlation that changes between early and late years, so the graph alone cannot establish stationarity.
+The sample ACF at lags 1–3 is 0.846, 0.653, and 0.509. At lags 12 and 24 it is 0.288 and 0.052. Only the first annual lag exceeds the nominal white-noise guides ($\pm0.146$). Some correlation remains at lag 12 (0.288, about twice the $\pm0.146$ guide), so a little seasonality is left over. By lag 24 it is gone.
 
-**What the lags tell us.** A positive lag-1 ACF means that a month above its fitted baseline tends to be followed by another above-baseline month. The lag-2 ACF includes dependence passed through the intervening month. The lag-2 PACF asks what two months ago adds after accounting for last month. The lag-2 PACF can be negative (-0.220) and coexist with a positive lag-2 ACF (0.653). The positive lag-12 ACF warrants checking for annual structure again after fitting the short-lag models.
+The PACF is 0.846 at lag 1 and $-0.220$ at lag 2. At lags 12 and 24 the PACF is $-0.017$ and $-0.069$. Once intervening lags are accounted for, little direct partial correlation remains at either annual lag.
 
-**Working decision.** We use an undifferenced residual model because deviations repeatedly return toward zero and the ACF declines gradually from its initial peak. Differencing these residuals would change the target to month-to-month changes in those deviations. There is less support for constant variance. The residual standard deviations for the first and last 90 training months are `r fmt(sd(head(r,90)))` and `r fmt(sd(tail(r,90)))` estimated firearms. That comparison is sensitive to the late spikes. We treat stationarity as a working approximation for point forecasts, with greater uncertainty about the size of exceptional errors.
+The residuals are centered near zero with no strong visible trend or seasonal cycle, so an approximately stationary model is plausible. The late-2012 to early-2013 spike and the growing spread, however, could break constant variance. Each plotted ACF pools observations from the entire training period. A single pooled value can hide a correlation that changes between early and late years, so the graph alone cannot establish stationarity.
+
+**What the lags tell us.** A positive lag-1 ACF means that a month above its fitted baseline tends to be followed by another above-baseline month. The lag-2 ACF includes dependence passed through the intervening month. The lag-2 PACF instead asks what two months ago adds after accounting for last month. This is why the lag-2 PACF can be negative ($-0.220$) while the lag-2 ACF is positive (0.653). The positive lag-12 ACF means we should check for annual structure again after fitting the short-lag models.
+
+**Working decision.** We use an undifferenced residual model because deviations repeatedly return toward zero and the ACF declines gradually from its initial peak. Differencing these residuals would change the target to month-to-month changes in those deviations.
+
+There is less support for constant variance. The residual standard deviations for the first and last 90 training months are `r fmt(sd(head(r,90)))` and `r fmt(sd(tail(r,90)))` estimated firearms, though that comparison is sensitive to the late spikes. We treat stationarity as a working approximation for point forecasts, with greater uncertainty about the size of exceptional errors.
 
 ## 6. Three candidate models for the same residual series
 
@@ -256,17 +254,19 @@ tableout(data.frame(Model=names(models),
   AIC=fmt(sapply(models,AIC),2), check.names=FALSE))
 ```
 
-In AR(2), raising last month's deviation by 10,000 while holding the deviation two months ago fixed raises the next prediction by about 10,440. The negative second coefficient adjusts for persistence already present two months earlier. In MA(2), a 10,000 innovation adds about 10,440 one month later and 4,530 two months later, then stops. In ARMA(1,1), it acts through both the last deviation and the last innovation, for an initial response of $(0.767+0.309)10{,}000=10{,}760$. After that, the response shrinks by a factor of 0.767 each month.
+In AR(2), raising last month's deviation by 10,000 while holding the deviation two months ago fixed raises the next prediction by about 10,440. The negative second coefficient adjusts for persistence already present two months earlier. In MA(2), a 10,000 innovation adds about 10,440 one month later and 4,530 two months later, then stops. In ARMA(1,1), a 10,000 innovation acts through both the last deviation and the last innovation, for an initial response of $(0.767+0.309)10{,}000=10{,}760$. After that, the response shrinks by a factor of 0.767 each month.
 
-Innovation variance is the spread of the one-step forecast errors. The innovation standard deviations are about 78,520 firearms for AR(2), 87,346 for MA(2), and 78,177 for ARMA(1,1). AIC balances fit against the number of estimated parameters. All three models use the same data, mean convention, and parameter count, so their AIC penalties are equal. MA(2)'s AIC is 39.70 above the minimum, and AR(2)'s is 1.55 above ARMA(1,1)'s. Question 7 checks whether the innovations still contain predictable structure.
+Innovation variance is the spread of the one-step forecast errors. The innovation standard deviations are about 78,520 firearms for AR(2), 87,346 for MA(2), and 78,177 for ARMA(1,1).
+
+AIC balances fit against the number of estimated parameters. All three models use the same data, mean convention, and parameter count, so their AIC penalties are equal. MA(2)'s AIC is 39.70 above the minimum, and AR(2)'s is 1.55 above ARMA(1,1)'s. Question 7 checks whether the innovations still contain predictable structure.
 
 ## 7. Checking the candidate models
 
 The diagnostic series is each model's one-step prediction errors (innovations). A good fit should remove the short-lag dependence seen in Question 5. The panels show the innovation ACFs on a common scale with approximate 95% pointwise white-noise guides.
 
-```{r diagnostic-acfs, fig.height=2}
+```{r diagnostic-acfs, fig.height=2.1}
 style()
-par(mfrow=c(1,3), mar=c(3,3.3,1.4,.4), mgp=c(1.9,.5,0))
+par(mfrow=c(1,3),mar=c(3.3,3.5,1.5,.7),mgp=c(2,.52,0)) 
 for (name in names(models)) {
   e <- as.numeric(resid(models[[name]]))
   a <- as.numeric(acf(e,lag.max=24,plot=FALSE)$acf)[-1]
@@ -277,7 +277,7 @@ for (name in names(models)) {
 }
 ```
 
-**Ljung–Box test at lag 24.** For each model, $H_0:\rho_1=\cdots=\rho_{24}=0$ for the innovations, and $H_A$ states at least one of these autocorrelations is nonzero. Each candidate estimates two AR/MA coefficients, giving $24-p-q=22$ reference degrees of freedom. For each model test, we compared the observed $Q$ to the upper tail of a $\chi^2_{22}$ distribution. A small p-value indicates more combined autocorrelation than expected under the null. Below is a table of the test statistics, degrees of freedom, p-values, and decisions at the 5% level for our three chosen models.
+**Ljung–Box test at lag 24.** For each model, $H_0:\rho_1=\cdots=\rho_{24}=0$ for the innovations, and $H_A$ states that at least one of these autocorrelations is nonzero. Each candidate estimates two AR/MA coefficients, so the reference distribution has $24-p-q=22$ degrees of freedom. We compare each observed $Q$ to the upper tail of a $\chi^2_{22}$ distribution. A small p-value means more combined autocorrelation than expected under the null. The table gives the test statistics, degrees of freedom, p-values, and 5% decisions for our three models.
 
 ```{r ljung-box, results='asis'}
 lb <- Map(function(model,o) Box.test(resid(model),lag=24,type="Ljung-Box",
@@ -301,7 +301,11 @@ best <- models[[winner]]
 
 **Model choice.** AR(2) and ARMA(1,1) both pass the joint diagnostic and both use two dependence coefficients. We selected ARMA(1,1) because it has the lower training AIC (4574.25 versus 4575.80) and a slightly smaller innovation standard deviation (78,177 versus 78,520 estimated firearms per month). The AIC difference of 1.55 is a modest preference, so AR(2) remains a credible alternative, and the annual-lag crossings are a limitation of both fits. 
 
-**Spikes remain.** The largest absolute innovation is in December 2012, about `r fmt(max(abs(resid(best)))/sqrt(best$sigma2),1)` innovation standard deviations from zero. Weak autocorrelation can coexist with very large errors, because the test only covers linear dependence. It says nothing about normality, independence, or the cause of the spike. In December 2012, observed sales exceeded the selected model's one-step prediction by about `r fmt(as.numeric(resid(best))[which(train$date==as.Date("2012-12-01"))])` estimated firearms. Even after allowing for December's usual level and recent positive deviations, the surprise is large. This is an in-sample error, since the parameters were estimated from the full training period. Only the 2015 forecasts are scored on data left out of estimation. A short-memory linear ARMA model cannot produce one-off jumps like this, so they remain as outliers. The innovation ACFs also still cross the guides at lags 12 and 24, because the seasonal pattern is not perfectly constant (the December peak grows over time).
+**Spikes remain.** The largest absolute innovation is in December 2012, about `r fmt(max(abs(resid(best)))/sqrt(best$sigma2),1)` innovation standard deviations from zero. Weak autocorrelation can coexist with very large errors, because the test only covers linear dependence. It says nothing about normality, independence, or the cause of the spike.
+
+In December 2012, observed sales exceeded the selected model's one-step prediction by about `r fmt(as.numeric(resid(best))[which(train$date==as.Date("2012-12-01"))])` estimated firearms. Even after allowing for December's usual level and recent positive deviations, the surprise is large. This is an in-sample error, since the parameters were estimated from the full training period. Only the 2015 forecasts are scored on data left out of estimation.
+
+A short-memory linear ARMA model cannot produce one-off jumps like this, so they remain as outliers. The innovation ACFs also still cross the guides at lags 12 and 24, because the seasonal pattern is not perfectly constant (the December peak grows over time).
 
 ## 8. Twelve forecasts from December 2014
 
@@ -316,10 +320,12 @@ scores <- function(f) {
 }
 ```
 
-Using $T=180$ for December 2014 as the forecast origin, the two forecasting rules over horizons $h=1,\ldots,12$ are$$\widehat Y_{T+h\mid T}=\widehat\beta_0+\widehat\beta_1(T+h)+\widehat\gamma_{m(T+h)}+\widehat X_{T+h\mid T}, \qquad \widehat Y^{\rm benchmark}_{T+h\mid T}=Y_{T+h-12}.$$
-The full model combines the projected linear trend and calendar-month effect at $t=180+h$ with the ARMA residual forecast, which shrinks toward zero by a factor of roughly $0.767$ per month after the first step since future innovations are forecast as zero. By contrast, the seasonal naive benchmark simply carries forward the observed sales from the corresponding month of 2014.
+Using $T=180$ for December 2014 as the forecast origin, the two forecasting rules over horizons $h=1,\ldots,12$ are
+$$\widehat Y_{T+h\mid T}=\widehat\beta_0+\widehat\beta_1(T+h)+\widehat\gamma_{m(T+h)}+\widehat X_{T+h\mid T}, \qquad \widehat Y^{\rm benchmark}_{T+h\mid T}=Y_{T+h-12}.$$
 
-```{r forecast-plot, fig.height=2.4}
+The full model adds the ARMA residual forecast to the projected linear trend and calendar-month effect at $t=180+h$. The residual forecast shrinks toward zero by a factor of roughly $0.767$ per month after the first step, because future innovations are forecast as zero. The seasonal naive benchmark simply carries forward the observed sales from the same month of 2014.
+
+```{r forecast-plot, fig.height=2.85}
 style()
 curves <- cbind(test$y,forecast,benchmark)/1e6
 matplot(1:12,curves,type="o",pch=c(16,1,4),lty=c(1,2,3),lwd=1.6,
@@ -327,10 +333,10 @@ matplot(1:12,curves,type="o",pch=c(16,1,4),lty=c(1,2,3),lwd=1.6,
      main="2015 U.S. monthly sales: observations and forecasts")
 axis(1,1:12,month.abb)
 legend("topleft",c("Observed","Linear trend + ARMA","Same month of 2014"),
-       col=c(dark,teal,rust),lty=1:3,pch=c(16,1,4),bty="n",cex=.7)
+       col=c(dark,teal,rust),lty=1:3,pch=c(16,1,4),bty="n",cex=.82)
 ```
 
-For January, the deterministic component is `r fmt(as.numeric(predict(linear,newdata=test))[1])` and the predicted residual is `r fmt(residual.forecast[1])` estimated firearms, which add to `r fmt(forecast[1])`. By December, the residual contribution is only `r fmt(residual.forecast[12])`, so the persistence helps early in the year and then fades. The long-horizon forecast depends almost entirely on the extrapolated baseline and December's usual offset. The seasonal benchmark instead starts from the observed level of each 2014 month. Neither method updates with actual 2015 sales as they arrive.
+For January, the deterministic component is `r fmt(as.numeric(predict(linear,newdata=test))[1])` and the predicted residual is `r fmt(residual.forecast[1])` estimated firearms, which add to `r fmt(forecast[1])`. By December, the residual contribution is only `r fmt(residual.forecast[12])`, so the persistence helps early in the year and then fades. The long-horizon forecast therefore depends almost entirely on the extrapolated baseline and December's usual offset. The seasonal benchmark instead starts from the observed level of each 2014 month. Neither method updates with the actual 2015 sales as they arrive.
 
 **Monthly results** 
 
@@ -338,9 +344,8 @@ For January, the deterministic component is `r fmt(as.numeric(predict(linear,new
 half <- function(i) data.frame(Month=month.abb[i],Observed=round(test$y[i]),
                                 Model=round(forecast[i]),Benchmark=round(benchmark[i]))
 monthly.results <- cbind(half(1:6), half(7:12))
-tab <- knitr::kable(monthly.results, format="latex", booktabs=TRUE, row.names=FALSE,
-                    linesep="", col.names=rep(c("Month","Observed","Model","Benchmark"),2))
-knitr::asis_output(paste0("\\begin{center}\\footnotesize\n", tab, "\n\\end{center}"))
+knitr::kable(monthly.results, format="latex", booktabs=TRUE, row.names=FALSE,
+             col.names=rep(c("Month","Observed","Model","Benchmark"),2))
 ```
 
 **Errors over all 12 months** (estimated firearms per month)
@@ -352,21 +357,23 @@ tableout(data.frame(Method=rownames(score.table), MAE=fmt(score.table[,1]),
                     RMSE=fmt(score.table[,2])))
 ```
 
-For errors $e_h=Y_{180+h}-\widehat Y_{180+h}$, MAE is the average of $|e_h|$ and RMSE is the square root of the average $e_h^2$. The same-month benchmark wins on both measures for 2015. The model overpredicts January through October and underpredicts November and December. Its December miss of about 741,000 estimated firearms is larger than the benchmark's December miss of about 651,000.
+For errors $e_h=Y_{180+h}-\widehat Y_{180+h}$, MAE is the average of $|e_h|$ and RMSE is the square root of the average of $e_h^2$. The same-month benchmark wins on both measures for 2015. The model overpredicts January through October and underpredicts November and December. Its December miss of about 741,000 estimated firearms is larger than the benchmark's December miss of about 651,000.
 
-Overall, the benchmark reduces MAE by `r fmt(100*(1-score.table[2,1]/score.table[1,1]),1)`% and RMSE by `r fmt(100*(1-score.table[2,2]/score.table[1,2]),1)`%, achieving smaller absolute errors in `r sum(abs(test$y-benchmark)<abs(test$y-forecast))` of the 12 months. While MAE tracks the average error magnitude, RMSE penalizes large misses more heavily by squaring them—making the December 2015 surge (2,350,708 actual) the primary driver of both metrics. The benchmark comes out ahead largely because its biggest misses are less severe, including a roughly 90,000-firearm advantage in December (1,700,097 vs. the model's 1,609,717), though a single holdout year cannot confirm whether this ranking would persist long term.
+Overall, the benchmark reduces MAE by `r fmt(100*(1-score.table[2,1]/score.table[1,1]),1)`% and RMSE by `r fmt(100*(1-score.table[2,2]/score.table[1,2]),1)`%, and it has the smaller absolute error in `r sum(abs(test$y-benchmark)<abs(test$y-forecast))` of the 12 months. MAE tracks the average error size, while RMSE penalizes large misses more by squaring them. The December 2015 surge (2,350,708 actual) is the main driver of both metrics.
 
-Furthermore, the model's extrapolated linear trend overshoots early 2015—predicting roughly 1,260,890 in January against an actual of 1,068,401. Because overall sales cooled off following the 2013 surge, anchoring directly to the prior year's 2014 levels aligned much closer with 2015 reality than projecting the multi-year upward trend forward.
+The benchmark comes out ahead largely because its biggest misses are smaller, including a roughly 90,000-firearm advantage in December (a forecast of 1,700,097 versus the model's 1,609,717). A single holdout year cannot confirm whether this ranking would persist.
+
+Furthermore, the model's extrapolated linear trend also overshoots early 2015, predicting roughly 1,260,890 in January against an actual of 1,068,401. Sales cooled off after the 2013 surge, so anchoring to the 2014 levels fit 2015 better than projecting the multi-year upward trend forward.
 
 ## 9. Maryland around the 2013 policy event
 
 Aisch and Keller (2016) identify May 2013 as the month Maryland approved new restrictions. For each Maryland month in 2012–2014, we applied the Question 1 weights to that state’s own checks. For example, September 2013 gives $1.1(38{,}055+9{,}912)+2(17)=52{,}797.7$ estimated firearms. The dotted line marks May approval, and the dashed line marks the October deadline discussed in the article. Plotting both dates lets us see whether the largest change coincided with approval or occurred in the months between.
 
-```{r maryland, fig.height=2.4}
+```{r maryland, fig.height=2.8}
 md <- subset(raw,state=="Maryland" & year>=2012 & year<=2014)
 md <- md[order(md$date),]
 style()
-plot(md$date,md$y/1000,type="o",pch=16,cex=.5,col=teal,
+plot(md$date,md$y/1000,type="o",pch=16,cex=.78,col=teal,
      main="Maryland estimated monthly firearm sales, 2012-2014",
      ylab="Sales (thousand firearms/month)",xlab="Calendar month",xaxt="n")
 ticks <- seq(as.Date("2012-01-01"),as.Date("2014-07-01"),by="6 months")
@@ -377,13 +384,17 @@ legend("topleft", c("May approval","October deadline"),
        lty=c(3,2), col=c("black",rust), bty="n", cex=.7)
 ```
 
-Estimated sales fell from 15,433 in May to 13,113 in July, then reached 52,798 in September before dropping to 21,381 in October. September was the last full month before the October deadline. The 2013 series stays at around 13,000 to 20,000 until the sharp jump in September 2013. August 2013 was 15,975, and after, the October sales drift back to normal. The timing is consistent with buyers moving purchases forward, but these monthly counts contain no information about individual buyers’ motives. Maryland alone supplies no estimate of what September sales would have been without the policy. Nationwide demand, seasonal buying, or shifts in the timing of purchases could also affect the series. We chose Maryland because the monthly approval date permits a before-and-after comparison within the event year, and the surrounding years also let us compare September with the same calendar month. Maryland's September estimates were 10,220 in 2012, 52,798 in 2013, and 7,813 in 2014. The 2013 peak was more than five times the previous September's level. That comparison helps distinguish an exceptional September from an ordinary recurring fall peak. However, this change cannot be automatically by interpreted as causal. The article says buyers rushed to beat the October deadline after the law passed. This is one plausible explanation for the jump, but the data alone cannot separate it from other causes. Other national factors, such as the surge after Sandy Hook in December 2012 and January 2013, also affect the 2013 series. There is no comparison group, and Maryland alone gives no estimate of September sales without the policy. Background checks are not completed sales, and national demand, seasonal buying, or shifts in purchase timing could also move the series.
+Estimated sales fell from 15,433 in May to 13,113 in July, then reached 52,798 in September before dropping to 21,381 in October. September was the last full month before the October deadline. Before the jump, the 2013 series stayed between about 13,000 and 20,000, and August was still only 15,975. October was lower than September but remained above the pre-September range, and sales had not yet returned to their earlier level. Maryland’s September estimates were 10,220 in 2012, 52,798 in 2013, and 7,813 in 2014, so the 2013 peak was more than five times the previous September’s level. Comparing the same calendar month across years helps separate an exceptional September from an ordinary recurring fall peak.
+
+The timing is consistent with buyers moving purchases forward, but these monthly counts contain no information about individual buyers’ motives. We chose Maryland because the monthly approval date permits a before-and-after comparison within the event year, and the surrounding years also let us compare September with the same calendar month. However, this change cannot be automatically interpreted as causal. The article says buyers rushed to beat the October deadline after the law passed. This is one plausible explanation for the jump, but the data alone cannot separate it from other causes. Other national factors, such as the surge after Sandy Hook in December 2012 and January 2013, also affect the 2013 series. There is no comparison group, and Maryland alone gives no estimate of September sales without the policy. Background checks are not completed sales, and national demand, seasonal buying, or shifts in purchase timing could also move the series.
 
 ## 10. Conclusions
 
-Estimated U.S. firearm sales combined a rising long-run level with a recurring calendar pattern. In the training years, December averaged about 1.25 million firearms per month, more than twice the June average. December 2012 stood out even among Decembers. The fitted linear trend rose by about 44,018 firearms per month each year, but multi-year runs of negative residuals show the limits of a constant slope. The month indicators removed the average calendar pattern, yet residuals one year apart still had a correlation of 0.288.
+Estimated U.S. firearm sales combined a rising long-run level with a recurring calendar pattern. In the training years, December averaged about 1.25 million firearms per month, more than twice the June average. December 2012 stood out even among Decembers. The fitted linear trend rose by about 44,018 firearms per year, but multi-year runs of negative residuals show the limits of a constant slope. The month indicators removed the average calendar pattern, yet residuals one year apart still had a correlation of 0.288.
 
-Departures from the baseline carried over between adjacent months. AR(2) and ARMA(1,1) both passed the joint innovation check, though correlations at the annual lags stayed visible. ARMA(1,1) had the lowest training AIC. December 2012 still produced an error about seven innovation standard deviations above zero. In 2015, the selected model overpredicted January through October and missed the December surge by about 741,000 firearms. Repeating each corresponding 2014 observation cut the mean absolute error from about 132,368 to 108,228 firearms per month. Each method was closer in six months, so this only ranks the two for one forecast year.
+Departures from the baseline carried over between adjacent months. AR(2) and ARMA(1,1) both passed the joint innovation check, though correlations at the annual lags stayed visible. ARMA(1,1) had the lowest training AIC. December 2012 still produced an error about seven innovation standard deviations above zero.
+
+In 2015, the selected model overpredicted January through October and missed the December surge by about 741,000 firearms. Repeating each corresponding 2014 observation cut the mean absolute error from about 132,368 to 108,228 firearms per month. Each method was closer in six months, so this only ranks the two for one forecast year.
 
 Two limitations affect interpretation. First, background checks measure transactions imperfectly. Some private sales are absent, and fixed conversion factors cannot recover how many firearms changed hands in each transaction (Aisch and Keller, 2016). Forecast errors therefore describe errors in the estimated series. Second, the Maryland comparison has no untreated comparison group. A spike after policy approval gives its timing, but concurrent national changes or buyers shifting purchases between months could produce a similar pattern.
 
@@ -430,9 +441,6 @@ STAT 137. (Fall 2026). *Applied Time Series Analysis*. Course notes, Chapters 1�
 ```
 
 ```{r appendix-joint-results, ref.label='joint-results', eval=FALSE, echo=TRUE, include=TRUE}
-```
-
-```{r appendix-shape-check, ref.label='shape-check', eval=FALSE, echo=TRUE, include=TRUE}
 ```
 
 ### A4. Dependence and candidate model fits
