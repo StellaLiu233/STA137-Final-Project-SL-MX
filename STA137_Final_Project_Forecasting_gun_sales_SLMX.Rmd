@@ -73,9 +73,7 @@ Sales, fitted values, residuals, innovations, and forecast errors all use estima
 
 **Meaning of Totals.** The `Totals` row is the U.S. total for that month. It already includes Missouri, Maryland, New Jersey, and the rest of the country, so adding the three state rows would count those states twice. Questions 2–8 use the 192 national rows.
 
-**Why $Y_t$ is an estimate.** The response is $Y_t=1.1(H_t+L_t)+2M_t^*$, where $H_t$ and $L_t$ count handgun and long-gun checks, and $M_t^*$ counts corrected multiple-firearm checks. Two things make it an estimate. First, the weights assume a number of firearms per check, but the data do not record how many firearms were actually bought. Second, some private sales never produce a check. The calculation also leaves out permit checks and the inconsistent California multiple-check data from the national multiple-firearm category (Aisch and Keller, 2016).
-
-For January 2000, the national row gives $1.1(185{,}677+322{,}777)+2(7{,}826)=574{,}951.4$ estimated firearms. The decimal comes from the conversion weights. After sorting the national rows by date, we use January 2000–December 2014 for fitting and model selection (180 months) and January–December 2015 for forecast evaluation (12 months).
+**Why $Y_t$ is an estimate.** The response is $Y_t=1.1(H_t+L_t)+2M_t^*$, where $H_t$ and $L_t$ count handgun and long-gun checks, and $M_t^*$ counts corrected multiple-firearm checks. Two things make it an estimate. First, the weights assume a number of firearms per check, but the data do not record how many firearms were actually bought. Second, some private sales never produce a check. The calculation also leaves out permit checks and the inconsistent California multiple-check data from the national multiple-firearm category (Aisch and Keller, 2016). For January 2000, the national row gives $1.1(185{,}677+322{,}777)+2(7{,}826)=574{,}951.4$ estimated firearms. The decimal comes from the conversion weights. After sorting the national rows by date, we use January 2000–December 2014 for fitting and model selection (180 months) and January–December 2015 for forecast evaluation (12 months).
 
 ## 2. The national series
 
@@ -90,11 +88,7 @@ abline(v=as.Date("2015-01-01"), lty=3, col=dark)
 
 Mean monthly sales rose unevenly from `r fmt(mean(d$y[d$year==2000]))` in 2000 to `r fmt(mean(train$y[train$year==2014]))` in 2014. They were about 588,000 in 2003, peaked at 1.28 million in 2013, and then dipped slightly. Sales also jump late in the year, with spikes in December 2012 (2.39 million), January 2013 (1.90 million), and December 2015 (2.35 million). The dotted line marks the start of the 2015 holdout.
 
-A stationary ARMA model requires a constant mean, a constant variance, and autocovariances that depend only on the lag, so it cannot be applied directly to this raw series. The overall level drifts upward through 2013 rather than reverting to a fixed mean, which would cause an ARMA forecast to pull unrealistically back toward the historical average.
-
-The series also shows strong calendar seasonality, peaking every December and dropping in the summer. This creates annual correlations that a standard ARMA model is not built to handle. The variance also expands over time, as recent spikes dwarf earlier fluctuations.
-
-Fitting ARMA to the raw data would mostly capture this long-term trend and seasonal cycle rather than short-term dependence. We therefore estimate and remove the trend and month effects first (Question 4) before modeling the remaining residuals.
+A stationary ARMA model needs a constant mean, a constant variance, and autocovariances that depend only on the lag, and this raw series doesn't meet any of those. The level keeps climbing through 2013 instead of settling around a fixed mean, so an ARMA forecast would drag predictions back toward the old average, which isn't realistic. The series also has a strong seasonal pattern, peaking every December and dipping in the summer, and a standard ARMA model can't handle those yearly correlations. On top of that, the swings get bigger over time, with recent spikes dwarfing earlier ones.
 
 ## 3. The annual sales pattern
 
@@ -204,19 +198,19 @@ The joint test strongly rejects independence at the 5% level ($Q=402.91$, 24 df)
 
 A weakly stationary process has finite second moments, a constant mean, a constant variance $\gamma(0)$, and a covariance $\operatorname{Cov}(R_t,R_{t+h})=\gamma(h)$ that depends only on the lag $h$ (course notes, Chapters 1–2). The linear residual series in Question 4 varies around zero without the original upward drift. However, multi-year runs of errors with the same sign and larger late fluctuations raise some doubt about a constant mean and variance. So the trend and seasonality are mostly, but not completely, removed. A correlation at lag 12 is compatible with weak stationarity if it recurs with the same strength over time.
 
-```{r correlations, fig.height=2.55}
+```{r correlations, fig.height=1.9, fig.width=6, out.width="80%"}
 corplot <- function(x, partial=FALSE, title="", L=24) {
   values <- if (partial) as.numeric(pacf(x,lag.max=L,plot=FALSE)$acf) else
     as.numeric(acf(x,lag.max=L,plot=FALSE)$acf)[-1]
-  plot(seq_len(L), values, type="h", lwd=1.7, col=teal, main=title,
+  plot(seq_len(L), values, type="h", lwd=1.5, col=teal, main=title,
        xlab="Lag (months)", ylab=if(partial) "Partial ACF (unitless)" else "ACF (unitless)",
        ylim=range(c(-.25,.25,values)), xaxs="i", xlim=c(0,L+1))
   abline(h=0,col=dark)
   abline(h=c(-1,1)*1.96/sqrt(length(x)),col=rust,lty=2)
 }
 style()
-par(mfrow=c(1,2), mar=c(3,3.8,1.6,.6), mgp=c(1.9,.55,0),
-    cex.main=.7, cex.lab=.65, cex.axis=.6)
+par(mfrow=c(1,2), mar=c(2.8,3.5,1.4,.5), mgp=c(1.7,.5,0),
+    cex.main=.62, cex.lab=.58, cex.axis=.54)
 corplot(r,title="Training residual ACF",L=36)
 corplot(r,TRUE,"Training residual PACF",36)
 ```
