@@ -26,8 +26,10 @@ header-includes:
   - \preauthor{\begin{center}\large}
   - \postauthor{\end{center}\vskip 2em}
   - \predate{\begin{center}\large}
-  - \postdate{\end{center}\vspace*{\fill}\clearpage\setcounter{page}{1}}
+  - \postdate{\end{center}\vspace*{\fill}\clearpage\thispagestyle{fancy}}
 ---
+
+\thispagestyle{fancy}
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo=FALSE, message=FALSE, fig.width=7.0, fig.height=2.2,
@@ -57,7 +59,10 @@ dark <- "#27333C"
 style <- function() par(mfrow=c(1,1), mar=c(3.5,5.1,2.5,.9), cex.main=.92, mgp=c(2.1,.65,0),
                         las=1, bty="l", cex.axis=.86, col.axis=dark)
 fmt <- function(x, digits=0) formatC(x, format="f", digits=digits, big.mark=",")
-tableout <- function(x, ...) knitr::kable(x, format="latex", booktabs=TRUE, row.names=FALSE, ...)
+tableout <- function(x, ...) {
+  tab <- knitr::kable(x, format="latex", booktabs=TRUE, row.names=FALSE, linesep="", ...)
+  knitr::asis_output(paste0("\\begin{center}\n", tab, "\n\\end{center}"))
+}
 ```
 
 ## 1. Data and measurement
@@ -74,8 +79,9 @@ For January 2000, the national row gives $1.1(185{,}677+322{,}777)+2(7{,}826)=57
 
 ## 2. The national series
 
-```{r national}
+```{r national, fig.height=2}
 style()
+par(cex.main=.75, cex.lab=.75, cex.axis=.68, mar=c(3,4.2,1.8,.6), mgp=c(1.8,.5,0))
 plot(d$date, d$y/1e6, type="l", col=teal, lwd=1.4, xlab="Year",
      ylab="Sales (million firearms/month)",
      main="Estimated monthly U.S. firearm sales, 2000-2015")
@@ -101,8 +107,9 @@ names(tab) <- month.abb
 tableout(tab)
 ```
 
-```{r seasonal-spread, fig.height=3.0}
+```{r seasonal-spread, fig.height=2.4}
 style()
+par(cex.main=.75, cex.lab=.75, cex.axis=.68, mar=c(3,4.2,1.8,.6), mgp=c(1.8,.5,0))
 boxplot(I(y/1e6) ~ month, data=train, names=month.abb,
         xlab="Calendar month", ylab="Sales (million firearms/month)",
         main="U.S. sales by calendar month, 2000-2014",
@@ -146,8 +153,9 @@ $$\widehat Y_t=461{,}145+3{,}668.15t+\widehat\gamma_{m(t)},\quad \widehat\gamma_
 
 where $t=1$ in January 2000. With the month effect held fixed, the fitted baseline grows by 3,668 estimated firearms per month, or about 44,018 per year. After controlling for time, December is +436,980 firearms above January. December is also 11 months after January in the same year, so the within-year gap is $436{,}980+11(3{,}668.15)\approx477{,}330$ estimated firearms.
 
-```{r residual-comparison, fig.height=3.25}
+```{r residual-comparison, fig.height=2, fig.width=6, out.width="85%"}
 style()
+par(cex.main=.75, cex.lab=.75, cex.axis=.68, mar=c(3,4.2,1.8,.6), mgp=c(1.8,.5,0))
 plot(train$date, r/1000, type="l", lwd=1.2, col=teal,
      main="U.S. sales residuals after linear trend and month adjustment",
      xlab="Calendar year", ylab="Residual (1,000 firearms/month)")
@@ -200,14 +208,15 @@ A weakly stationary process has finite second moments, a constant mean, a consta
 corplot <- function(x, partial=FALSE, title="", L=24) {
   values <- if (partial) as.numeric(pacf(x,lag.max=L,plot=FALSE)$acf) else
     as.numeric(acf(x,lag.max=L,plot=FALSE)$acf)[-1]
-  plot(seq_len(L), values, type="h", lwd=1.7, col=teal, main=title, cex.main=.95,
+  plot(seq_len(L), values, type="h", lwd=1.7, col=teal, main=title,
        xlab="Lag (months)", ylab=if(partial) "Partial ACF (unitless)" else "ACF (unitless)",
        ylim=range(c(-.25,.25,values)), xaxs="i", xlim=c(0,L+1))
   abline(h=0,col=dark)
   abline(h=c(-1,1)*1.96/sqrt(length(x)),col=rust,lty=2)
 }
 style()
-par(mfrow=c(1,2), mar=c(3.3,3.8,1.5,.8))
+par(mfrow=c(1,2), mar=c(3,3.8,1.6,.6), mgp=c(1.9,.55,0),
+    cex.main=.7, cex.lab=.65, cex.axis=.6)
 corplot(r,title="Training residual ACF",L=36)
 corplot(r,TRUE,"Training residual PACF",36)
 ```
@@ -325,8 +334,9 @@ $$\widehat Y_{T+h\mid T}=\widehat\beta_0+\widehat\beta_1(T+h)+\widehat\gamma_{m(
 
 The full model adds the ARMA residual forecast to the projected linear trend and calendar-month effect at $t=180+h$. The residual forecast shrinks toward zero by a factor of roughly $0.767$ per month after the first step, because future innovations are forecast as zero. The seasonal naive benchmark simply carries forward the observed sales from the same month of 2014.
 
-```{r forecast-plot, fig.height=2.85}
+```{r forecast-plot, fig.height=2.8}
 style()
+par(cex.main=.75, cex.lab=.75, cex.axis=.68, mar=c(3,4.2,1.8,.6), mgp=c(1.8,.5,0))
 curves <- cbind(test$y,forecast,benchmark)/1e6
 matplot(1:12,curves,type="o",pch=c(16,1,4),lty=c(1,2,3),lwd=1.6,
         col=c(dark,teal,rust),xaxt="n",xlab="Calendar month in 2015",ylab="Sales (million firearms/month)",
@@ -344,8 +354,7 @@ For January, the deterministic component is `r fmt(as.numeric(predict(linear,new
 half <- function(i) data.frame(Month=month.abb[i],Observed=round(test$y[i]),
                                 Model=round(forecast[i]),Benchmark=round(benchmark[i]))
 monthly.results <- cbind(half(1:6), half(7:12))
-knitr::kable(monthly.results, format="latex", booktabs=TRUE, row.names=FALSE,
-             col.names=rep(c("Month","Observed","Model","Benchmark"),2))
+tableout(monthly.results, col.names=rep(c("Month","Observed","Model","Benchmark"),2))
 ```
 
 **Errors over all 12 months** (estimated firearms per month)
@@ -373,6 +382,7 @@ Aisch and Keller (2016) identify May 2013 as the month Maryland approved new res
 md <- subset(raw,state=="Maryland" & year>=2012 & year<=2014)
 md <- md[order(md$date),]
 style()
+par(cex.main=.75, cex.lab=.75, cex.axis=.68, mar=c(3,4.2,1.8,.6), mgp=c(1.8,.5,0))
 plot(md$date,md$y/1000,type="o",pch=16,cex=.78,col=teal,
      main="Maryland estimated monthly firearm sales, 2012-2014",
      ylab="Sales (thousand firearms/month)",xlab="Calendar month",xaxt="n")
